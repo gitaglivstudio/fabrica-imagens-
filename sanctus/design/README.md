@@ -23,7 +23,7 @@ Perfil católico: rezar, ensinar e acompanhar o dia. Carrosséis em 1080 × 1350
 Fundo claro sempre `pergaminho`; ouro sempre `ouro`. Uma cor de tipo por post, sem misturar.
 
 ## Carrossel padrão (5 quadros)
-Capa → 3 quadros de história → QuadroFinal.
+Capa → 3 quadros de história → quadro final da rede (FinalInstagram, FinalTikTok ou FinalThreads).
 
 ## Variar o layout
 | Família | Modelos |
@@ -60,3 +60,37 @@ Um tema novo por dia, no horário do carrossel principal (11h30). A Novena entra
 Frase de santo (Frase01, Frase02) e Quiz (Quiz01, Quiz02) entram nos horários de Bom dia e Enquete, alternados.
 
 Formatos que servem a qualquer tema: Curiosidade01-10, Tres01-10, Cinco01-10.
+
+## Significado das palavras
+Só siglas são explicadas letra por letra. Palavra comum ganha a origem e o sentido.
+
+| Tipo | Modelo | Exemplos |
+| --- | --- | --- |
+| Sigla de 3 letras | PalavraSigla3 | JMJ, IHS, R.I.P. |
+| Sigla de 4 letras | PalavraSigla4 | INRI |
+| Até 5 letras | PalavraCurta | Amém, Abbá, Anjo, Missa |
+| 6 a 9 letras | PalavraMedia | Aleluia, Hosana, Advento, Emanuel, Páscoa |
+| 10 a 13 letras | PalavraLonga | Eucaristia, Ressurreição, Sacramental |
+| 14 ou mais | PalavraEnorme | Transubstanciação |
+
+IHS não é letra por palavra: é a abreviação do nome de Jesus em grego.
+
+## Modelos de assunto específico
+| Modelo | Serve para |
+| --- | --- |
+| Tres09 (velas) | coisas que se acendem em ordem: coroa do Advento |
+| Cinco09 (cruz) | cinco itens ligados à cruz: chagas, mistérios dolorosos |
+| Cinco02 (contas) e Cinco07 (vitrais) | os cinco mistérios do terço |
+| Cinco06 (escada) | passos que têm ordem: confissão, como rezar |
+| Curiosidade09 e PalavraSigla | siglas |
+
+Os demais servem para qualquer assunto com a mesma quantidade de itens.
+
+## Último quadro
+Todo carrossel termina pedindo para curtir, comentar e seguir, com o quadro da rede onde vai sair. Os quadros anteriores são iguais nas três redes.
+
+| Rede | Modelo | Perfil | Pede |
+| --- | --- | --- | --- |
+| Instagram | FinalInstagram | @sanctusmusicoficial | curtir, comentar, enviar, salvar, seguir |
+| TikTok | FinalTikTok | @sanctusoficial | curtir, comentar, favoritar, compartilhar, seguir |
+| Threads | FinalThreads | @sanctusmusicoficial | curtir, responder, repostar, enviar, seguir |
