@@ -1,9 +1,12 @@
-"""Agenda no Buffer os posts do dia que estão em calendario.csv (Instagram do Sanctus).
+"""Agenda no Buffer, por período, os posts do dia que estão em calendario.csv (Instagram do Sanctus).
 
-Variáveis de ambiente:
-  BUFFER_API_KEY  chave da API do Buffer (fica nos Secrets do GitHub, nunca no código)
-  DATA            dia no formato AAAA-MM-DD (vazio = hoje, horário de Brasília)
-  SIMULAR         "true" = só mostra o que faria, sem agendar nada
+Roda no PC, chamado pelo cron (instalar_cron.sh). Períodos:
+  manhã          posts antes das 12h, agendados a partir das 04:47
+  tarde e noite  posts das 12h em diante, agendados a partir das 11:47
+
+Chave: BUFFER_API_KEY do ambiente ou do .env da fabrica-musica. Nunca vai para o GitHub.
+
+Teste sem enviar nada:  SIMULAR=true DATA=2026-12-14 python3 sanctus/agendar.py
 
 Colunas do calendario.csv:
   data     AAAA-MM-DD
@@ -28,13 +31,32 @@ CANAL = "sanctusmusicoficial"
 REPO = os.getenv("GITHUB_REPOSITORY") or "gitaglivstudio/fabrica-imagens-"
 BASE_MIDIA = f"https://raw.githubusercontent.com/{REPO}/main/sanctus/midia/"
 TOLERANCIA = timedelta(hours=2)  # post atrasado até 2h ainda sai, 5 minutos depois
+FEITOS = PASTA / "agendados.json"  # o que já foi, para não chamar o Buffer à toa
+ENV_FABRICA = Path.home() / "projetos" / "fabrica-musica" / ".env"
+
+
+def chave_buffer():
+    chave = os.getenv("BUFFER_API_KEY", "").strip()
+    if not chave and ENV_FABRICA.is_file():
+        for linha in ENV_FABRICA.read_text(encoding="utf-8").splitlines():
+            nome, _, valor = linha.partition("=")
+            if nome.strip() == "BUFFER_API_KEY":
+                chave = valor.strip().strip("\"'")
+    if not chave:
+        sys.exit(f"Não achei BUFFER_API_KEY em {ENV_FABRICA}")
+    return chave
+
+
+def periodo_aberto(hora, dia, agora):
+    abre = "04:47" if hora < "12:00" else "11:47"
+    return agora >= datetime.strptime(f"{dia} {abre}", "%Y-%m-%d %H:%M").replace(tzinfo=FUSO)
 
 
 def chamar(consulta, variaveis=None):
     pedido = urllib.request.Request(
         "https://api.buffer.com",
         data=json.dumps({"query": consulta, "variables": variaveis or {}}).encode(),
-        headers={"Authorization": f"Bearer {os.environ['BUFFER_API_KEY'].strip()}",
+        headers={"Authorization": f"Bearer {chave_buffer()}",
                  "Content-Type": "application/json",
                  "User-Agent": "sanctus-agendador/1.0"},
     )
@@ -98,44 +120,54 @@ def criar(canal, linha, quando):
 
 def main():
     agora = datetime.now(FUSO)
-    texto_dia = (os.getenv("DATA") or "").strip() or agora.date().isoformat()
+    texto_dia = os.getenv("DATA", "").strip() or agora.date().isoformat()
     dia = datetime.strptime(texto_dia, "%Y-%m-%d").date()
     simular = os.getenv("SIMULAR", "").lower() == "true"
+    feitos = json.loads(FEITOS.read_text(encoding="utf-8")) if FEITOS.is_file() else []
 
     with open(PASTA / "calendario.csv", encoding="utf-8", newline="") as arquivo:
-        linhas = [l for l in csv.DictReader(arquivo) if l["data"] == texto_dia]
-    if not linhas:
-        sys.exit(f"Nenhum post no calendario.csv para {texto_dia}. Atualize o calendário.")
+        do_dia = [l for l in csv.DictReader(arquivo) if l["data"] == texto_dia]
+    if not do_dia:
+        print(f"{agora:%d/%m %H:%M} sem posts no calendario.csv para {texto_dia}")
+        return
 
-    faltando = [n for l in linhas for n in l["imagens"].split("|") if not (PASTA / "midia" / n.strip()).is_file()]
+    pendentes = []
+    for linha in sorted(do_dia, key=lambda l: l["hora"]):
+        chave = f"{linha['data']} {linha['hora']} {linha['tipo']}"
+        previsto = datetime.strptime(f"{linha['data']} {linha['hora']}", "%Y-%m-%d %H:%M").replace(tzinfo=FUSO)
+        if chave in feitos or agora - previsto > TOLERANCIA:
+            continue
+        if simular or periodo_aberto(linha["hora"], texto_dia, agora):
+            pendentes.append((chave, previsto, linha))
+    if not pendentes:
+        return  # nada novo neste período
+
+    faltando = [n for _, _, l in pendentes for n in l["imagens"].split("|")
+                if not (PASTA / "midia" / n.strip()).is_file()]
     if faltando:
         sys.exit("Imagens que não existem em midia/: " + ", ".join(faltando))
 
     org, canal = achar_canal()
     ocupados = horarios_ocupados(org, canal, dia)
     falhas = 0
-    for linha in sorted(linhas, key=lambda l: l["hora"]):
-        rotulo = f"{linha['data']} {linha['hora']} {linha['tipo']}"
-        previsto = datetime.strptime(f"{linha['data']} {linha['hora']}", "%Y-%m-%d %H:%M").replace(tzinfo=FUSO)
-        quando = previsto
-        if previsto <= agora:
-            if agora - previsto > TOLERANCIA:
-                print(f"PULADO (horário já passou): {rotulo}")
-                continue
-            quando = agora + timedelta(minutes=5)
-        margem = timedelta(minutes=2)
+    margem = timedelta(minutes=2)
+    for chave, previsto, linha in pendentes:
+        quando = previsto if previsto > agora else agora + timedelta(minutes=5)
         if any(previsto - margem <= h <= quando + margem for h in ocupados):
-            print(f"JÁ EXISTE: {rotulo}")
+            print(f"JÁ EXISTE: {chave}")
+        elif simular:
+            print(f"SIMULAÇÃO, agendaria: {chave} -> {linha['imagens']}")
             continue
-        if simular:
-            print(f"SIMULAÇÃO, agendaria: {rotulo} -> {linha['imagens']}")
-            continue
-        erro = criar(canal, linha, quando)
-        if erro:
-            falhas += 1
-            print(f"FALHOU: {rotulo}: {erro}")
         else:
-            print(f"AGENDADO: {rotulo}")
+            erro = criar(canal, linha, quando)
+            if erro:
+                falhas += 1
+                print(f"FALHOU: {chave}: {erro}")
+                continue
+            print(f"AGENDADO: {chave}")
+        if not simular:
+            feitos.append(chave)
+            FEITOS.write_text(json.dumps(feitos, indent=1), encoding="utf-8")
     if falhas:
         sys.exit(f"{falhas} post(s) não foram agendados.")
 
